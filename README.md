@@ -118,3 +118,10 @@ The shop's weapons are split into Melee and Ranged tabs. New melee weapons use t
 - Older guns evolve too: Hydra rifle (5-round bursts, +30%), Slime storm (+40%, +50% magazine), Goo lance sniper (+40%, double blast), Storm rail (40% faster charge, +40%), Geyser shotgun (12 pellets, stronger kick), Corroder (burn x2 for 5 s), Storm bow (40% faster draw, pins +50%).
 - Guns do their full listed damage again (the melee-first 60% cut is gone).
 - Bubble gun mastery: 1 XP for every shot that hits a robot (even one too big to trap); its kills give no XP.
+
+## Multiplayer (v87)
+Main menu, Multiplayer: type your name, then host a room or join one with its code (like SLIME-4821). It connects browser to browser with PeerJS (loaded only when you open Multiplayer; its free public broker just introduces the two browsers). No server or account needed.
+- Co-op (up to 4): fight the waves together. The host's game runs the robots; everyone else sees snapshots 15 times a second and reports their hits. Robots chase whoever is nearest and get +25% health per extra player. Everyone uses their own loadout and gear; coins from every kill go to everyone. If you go down, a teammate standing within 2.5 m for 3 s revives you at half health; if everyone is down the run ends. Each player picks their own upgrade and the next wave starts once all have picked. Kills give mastery XP and the wave counts for your best score. Multiplayer runs are never saved and don't touch your single-player save.
+- PvP duel (1v1): best of 3 rounds across the whole city, starting in opposite corners. Each player picks any gun and melee weapon in the lobby (base versions, level 0, no gear, no upgrades). Hits you land are sent to the other player's game, which applies its own dodges and immunity. No coins, XP or best scores.
+- Players show up as slime people in different colours with their name and the weapon they're holding.
+- Pausing online doesn't stop the match; Save & quit leaves it.

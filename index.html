@@ -288,6 +288,13 @@ canvas{display:block;width:100%;height:100%}
 .mastery i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#1fbf3a,#5dff6a);opacity:.45}
 .offshield{position:absolute;left:18px;bottom:150px;font:800 11px/1 Barlow,sans-serif;color:#3ef0ff;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
 .tshield{right:190px;bottom:220px;width:52px;height:52px;border-color:#3ef0ff}
+.netbox h2{margin:0 0 4px}
+.netrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--text);font:700 14px Barlow,sans-serif}
+.netbox input,.netbox select{background:#0b1018;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 11px;font:700 15px Barlow,sans-serif;min-width:0;flex:1}
+.netbox .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.netcode{font:800 18px Barlow,sans-serif;color:#d9ffd4;margin:0}.netcode b{color:#5dff6a;letter-spacing:.08em}
+.netplayers{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.netplayers li{background:rgba(10,30,14,.6);border:1px solid #2c6b36;border-radius:8px;padding:8px 10px;font:700 14px Barlow,sans-serif;color:#d9ffd4}
 </style>
 </head>
 <body>
@@ -368,6 +375,7 @@ canvas{display:block;width:100%;height:100%}
         <nav class="menu-btns" aria-label="Main menu">
           <button class="btn big" id="contBtn" hidden>Continue</button>
           <button class="btn big" id="startBtn">Play</button>
+          <button class="btn alt" id="netBtn">Multiplayer</button>
           <button class="btn alt" id="ctrlBtn">Controls</button>
           <button class="btn alt" id="shopBtn">Shop</button>
           <button class="btn alt" id="guideBtn">Enemy guide</button>
@@ -376,7 +384,7 @@ canvas{display:block;width:100%;height:100%}
         <p class="best menu-best" id="loadout"></p>
         <p class="sndtest"><button class="btn alt" id="sndBtn">Test sound</button> <span id="sndState"></span></p>
         <p class="best menu-best" id="bestTitle"></p>
-        <p class="ver">Version 86 · bubble gun XP per hit</p>
+        <p class="ver">Version 87 · multiplayer (co-op and PvP)</p>
       </div>
     </section>
     <section class="overlay" id="ovControls" hidden>
@@ -446,9 +454,28 @@ canvas{display:block;width:100%;height:100%}
         <p class="note" id="lockNote" hidden>Your browser didn't let the game capture the mouse. Mouse look still works while the cursor is over the game.</p>
       </div>
     </section>
+    <section class="overlay menu" id="ovNet" hidden>
+      <div class="menu-col netbox">
+        <h2>Multiplayer</h2>
+        <label class="netrow">Your name <input id="netName" maxlength="14" autocomplete="off" placeholder="Slimer"></label>
+        <div id="netChoose">
+          <div class="row"><button class="btn" id="hostCoop">Host co-op (up to 4)</button><button class="btn" id="hostPvp">Host PvP duel (1v1)</button></div>
+          <div class="row"><input id="netCode" maxlength="10" autocomplete="off" placeholder="Room code, like SLIME-4821"><button class="btn alt" id="joinBtn">Join</button></div>
+        </div>
+        <div id="netLobby" hidden>
+          <p class="netcode">Room code: <b id="netRoom"></b></p>
+          <p id="netModeLine" class="best"></p>
+          <ul id="netPlayers" class="netplayers"></ul>
+          <div id="pvpPick" class="netrow" hidden><label>Gun <select id="pvpGun"></select></label><label>Melee <select id="pvpMelee"></select></label></div>
+          <button class="btn big" id="netGo" hidden>Start</button>
+        </div>
+        <p id="netStatus" class="best"></p>
+        <button class="btn alt" id="netBack">Back</button>
+      </div>
+    </section>
     <section class="overlay" id="ovOver" hidden>
       <div class="card">
-        <h2>The robots broke through</h2>
+        <h2 id="oTitle">The robots broke through</h2>
         <div class="figs"><div><b id="oScore">0</b><span>Score</span></div><div><b id="oWave">1</b><span>Wave reached</span></div><div><b id="oBest">0</b><span>Best score</span></div><div class="gold"><b id="oCoins">+0</b><span>Coins earned</span></div></div>
         <p id="oNote"></p>
         <div class="row"><button class="btn revive" id="reviveBtn" hidden>Revive</button><button class="btn" id="againBtn">Play again</button><button class="btn alt" id="menuBtn">Main menu</button></div>
@@ -463,6 +490,7 @@ canvas{display:block;width:100%;height:100%}
 // Sizes in metres, speeds in metres per second, damage in health points (you start with 100).
 // hp scales up each wave. from = first wave it appears. coins = what a kill pays into your wallet.
 const ENEMIES = {
+  rival: { retired: true, name: 'Rival', hp: 100, speed: 0, r: .7, dmg: 0, score: 0, coins: 0, body: '#5dff6a', glow: '#5dff6a', desc: '' }, // the other player in a PvP duel
   walker: { name: 'Walker', hp: 3,   speed: 3.6, r: 0.8,  bob: 0.05, dmg: 10, score: 10,  coins: 1,  from: 1, weight: 10, body: '#c3c9d4', glow: '#ff3d4a', desc: 'Security bot. Marches straight at you and hits hard up close.' },
   drone:  { name: 'Drone',  hp: 4,   speed: 3.2, r: 0.7,  fly: 3.4,  dmg: 10, score: 25,  coins: 2,  from: 3, weight: 2,  body: '#aeb7c6', glow: '#ffb020', keepAway: 14, shootEvery: 2.2, desc: 'Hovers out of reach and locks a red laser on you, then fires an instant sniper shot. Parry (F) just before or up to half a second after it hits to send it back.' },
   heavy:  { name: 'Heavy',  hp: 14,  speed: 2.2, r: 1.4,  bob: 0.03, dmg: 20, score: 40,  coins: 3,  from: 4, weight: 2,  body: '#9aa1b0', glow: '#b45cff', desc: 'Armoured mech. Slow and tough, takes a fifth of your health per hit.' },
@@ -493,6 +521,7 @@ const UPGRADES = [
 // mode: burst (a pull fires a whole burst), auto (holds down), single (one round per pull).
 // dmg multiplies your damage per round; assist = how near a miss still counts as a hit (metres);
 // scope = in the air, time slows, the view zooms and every robot's hitbox shows.
+let GUNS_BASE = null; // copy of every weapon before evolutions, for PvP duels
 const GUNS = {
   burst:  { name: 'Burst rifle', price: 0,   mode: 'burst',  burst: 3, burstGap: .075, burstPause: .34, mag: 24, reloadTime: 1.5, dmg: 1,   spread: .004, pierce: 0, desc: 'Three quick rounds, a short pause, again. Reliable at any range.' },
   shotgun:{ name: 'Slime shotgun', price: 110, mode: 'shotgun', pellets: 8, rate: .75, mag: 6, reloadTime: 1.8, dmg: .8, spread: .085, pierce: 0, desc: 'Eight slime pellets in a wide spray, deadly up close. Fired in the air, the kick throws you backwards: aim down to launch yourself up, or behind you to rocket forward.' },
@@ -585,6 +614,8 @@ const GOO_FUSE = 1, GOO_SLOW_T = 3;           // goo bomb fuse, slow length
 const GRAV_R = 10, GRAV_T = 2;                // gravity grenade pull radius and time
 const BUBBLE_T = 5, BUBBLE_DMG = 1.5;         // bubble trap time, damage taken while trapped
 const ECHO_DELAY = .5;                        // echo pistol delay
+const COOP_HP = .25;                          // co-op: robots get +25% health per extra player
+const NET_MAX = { coop: 4, pvp: 2 };           // players per room
 const HEADSHOT = 2, HEAD_PART = .55; // gun hits on the top of a robot's hitbox do double damage (not on flying drones)
 const DUEL_MOVES = ['', 'triple dash', 'spinning slash', 'decoy clones', 'double shots']; // one new move each time it returns
 let slowT = 0; // slow motion for clashes and finishers
@@ -671,6 +702,7 @@ let muted = store.get('ss-muted', false);
 let owned = store.get('ss-guns', ['burst']), equipped = store.get('ss-gun', 'burst'); if (!owned.includes(equipped)) equipped = 'burst';
 if (!owned.includes('burst')) owned.unshift('burst');
 let gear = store.get('ss-gear', []), revives = store.get('ss-revives', 0), levels = store.get('ss-levels', {});
+GUNS_BASE = structuredClone(GUNS);
 mastery = store.get('ss-mastery', {}); evolved = store.get('ss-evolved', []);
 if (owned.includes('skip') && !evolved.includes('pogo')) { // the skip lance used to be sold: take it back and refund it
   owned = owned.filter(id => id !== 'skip'); store.set('ss-guns', owned); store.set('ss-coins', store.get('ss-coins', 0) + 150);
@@ -686,10 +718,12 @@ function applyEvolutions() { // evolved weapons rewrite their own stats, so ever
 applyEvolutions();
 // a melee kill with a max-level, not-yet-evolved weapon fills its mastery bar
 function masteryKill(fo, melee) {
+  if (NET.mode === 'pvp') return;
   const p = G?.p, id = p?.gun, g = GUNS[id]; if (!g || (g.mode === 'melee') !== !!melee || fo.clone || id === 'bubble') return; // the bubble gun earns XP per hit instead
   addMastery(id, MASTERY_GAIN[fo.type] || 1);
 }
 function addMastery(id, xp) {
+  if (NET.mode === 'pvp') return;
   const p = G?.p, g = GUNS[id]; if (!g || (levels[id] || 0) < MAX_LEVEL || !EVOLVE[id] || evolved.includes(id)) return;
   mastery[id] = Math.min(MASTERY_XP, (mastery[id] || 0) + xp); store.set('ss-mastery', mastery);
   if (mastery[id] < MASTERY_XP) return;
@@ -714,7 +748,9 @@ if (!store.get('ss-loadfix', false)) { // loadouts saved before v29 kept the bur
   if (load.ranged.length > 1 && load.ranged[0] === 'burst') load.ranged.reverse();
   store.set('ss-load', load); store.set('ss-loadfix', true);
 }
-const hasGear = id => gear.includes(id);
+// multiplayer state (see the Multiplayer section near the end)
+const NET = { on: false, host: false, mode: null, code: '', peer: null, conns: new Map(), conn: null, myId: 'me', players: new Map(), remotes: new Map(), ghosts: new Map(), meshes: new Map(), dead: new Map(), picked: new Set(), started: false, count: 1, noGear: false, sendT: 0, snapT: 0, pvp: null, name: '' };
+const hasGear = id => !NET.noGear && gear.includes(id);
 // Touch controls on phones and tablets, but an iPad with a keyboard or trackpad switches to
 // keyboard-and-mouse as soon as you use them, and back again when you tap the screen.
 let touchMode = matchMedia('(pointer: coarse)').matches;
@@ -1033,6 +1069,7 @@ const hitboxLine = new T.LineBasicMaterial({ color: '#3ef0ff', transparent: true
 const BOT_GLOW = '#2a3040'; // a faint self-light so silver robots never sink into the dark
 const botJoint = new T.MeshPhongMaterial({ color: '#4a515e', emissive: '#14181f', specular: '#888888', shininess: 40 });
 function botMesh(type) {
+  if (type === 'rival') return slimePerson('#5dff6a');
   const e = ENEMIES[type], g = new T.Group(), metal = new T.MeshPhongMaterial({ color: e.body, emissive: BOT_GLOW, specular: '#ffffff', shininess: 70 }), glow = glowOf[type];
   const add = (parent, mat, x, y, z, sx, sy, sz) => { const m = new T.Mesh(geo.cube, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m; };
   const ud = { metal, legs: [], arms: [], rotors: [] };
@@ -1190,7 +1227,7 @@ function clearLive() {
 // Each wave: a handful of regular robots plus one or more tanks. The newest tank tier you've reached always shows up;
 // more tanks join as the waves go on. Every fifth wave the Duelist comes too.
 function startWave() {
-  G.wave++;
+  G.waiting = false; G.wave++; if (NET.on && NET.host && NET.mode === 'coop') setTimeout(() => netSend({ t: 'wave', n: G.wave }), 0);
   const n = G.wave, pool = Object.entries(ENEMIES).filter(([, e]) => !e.boss && !e.tank && n >= e.from), small = Math.min(10, 3 + Math.floor(n / 2));
   const sum = pool.reduce((s, [, e]) => s + e.weight, 0);
   G.toSpawn = [];
@@ -1224,7 +1261,7 @@ function spawn(type, x, z) {
       if (Math.hypot(x - G.p.x, z - G.p.z) > 16 && !OBSTACLES.some(b => Math.abs(x - b.x) < b.w / 2 + e.r && Math.abs(z - b.z) < b.d / 2 + e.r)) break;
     }
   }
-  const hp = hpAt(e, G.wave);
+  const hp = Math.ceil(hpAt(e, G.wave) * (NET.on && NET.mode === 'coop' ? 1 + COOP_HP * (NET.count - 1) : 1));
   const f = { id: nextId++, type, x, z, hp, maxHp: hp, r: e.r, speed: e.speed * (1 + 0.02 * G.wave) * rnd(0.9, 1.1), cd: rnd(0.8, e.shootEvery || e.ringEvery || 1), flash: 0, kx: 0, kz: 0, ph: rnd(0, 6) };
   G.foes.push(f); live.foes.set(f.id, botMesh(type));
 }
@@ -1293,11 +1330,12 @@ function update(dt) {
   G.t += dt;
   const p = G.p;
   G.spawnTimer -= dt;
-  if (G.toSpawn.length && G.spawnTimer <= 0 && G.foes.length < 28) { spawn(G.toSpawn.shift()); G.spawnTimer = Math.max(0.2, 0.95 - G.wave * 0.04); }
+  if (netSim() && G.toSpawn.length && G.spawnTimer <= 0 && G.foes.length < 28) { spawn(G.toSpawn.shift()); G.spawnTimer = Math.max(0.2, 0.95 - G.wave * 0.04); }
   // move relative to where you're looking
   let f = (input.keys.KeyW || input.keys.ArrowUp ? 1 : 0) - (input.keys.KeyS || input.keys.ArrowDown ? 1 : 0);
   let s = (input.keys.KeyD || input.keys.ArrowRight ? 1 : 0) - (input.keys.KeyA || input.keys.ArrowLeft ? 1 : 0);
   if (input.move) { f = -input.move.dy; s = input.move.dx; }
+  if (p.down) { f = s = 0; input.fire = false; input.pull = false; } // downed in co-op: wait for a teammate
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   let vx = (-sin * f + cos * s), vz = (-cos * f - sin * s);
@@ -1441,13 +1479,14 @@ function update(dt) {
     if (hitsGarden(sp.x, sp.y, sp.z)) { sp.dead = true; burst(sp.x, sp.y, sp.z, '#ff3d4a', 5, 3, .08); }
   }
   live.spit = live.spit.filter(sp => !sp.dead || (scene.remove(sp.m), false));
-  // robots
-  for (const fo of G.foes) {
+  // robots (in co-op only the host runs them, and each chases its nearest living player)
+  if (netSim()) for (const fo of G.foes) { if (fo.rival) continue; const realP = G.p; G.p = netTarget(fo) || realP; try { const p = G.p;
     const e = ENEMIES[fo.type], dx = p.x - fo.x, dz = p.z - fo.z, d = Math.hypot(dx, dz) || 1;
     let dir = 1; if (e.keepAway && d < e.keepAway) dir = d < e.keepAway - 4 ? -0.7 : 0;
     let mx = dx / d * dir, mz = dz / d * dir;
     if (e.duelist) [mx, mz] = duelTick(fo, e, dx, dz, d, mx, mz, dt);
-    if (fo.pinT > 0 || fo.carried || fo.thrown || fo.bubbleT > 0 || fo.gravPull) { mx = 0; mz = 0; fo.kx = fo.kz = 0; } // pinned, held, thrown, bubbled or pulled
+    if (fo.ctlT > 0) fo.ctlT -= dt;
+    if (fo.pinT > 0 || fo.carried || fo.thrown || fo.bubbleT > 0 || fo.gravPull || fo.ctlT > 0) { mx = 0; mz = 0; fo.kx = fo.kz = 0; } // pinned, held, thrown, bubbled or pulled
     else if (fo.slowT > 0) { mx *= 1 - (fo.slowK || .5); mz *= 1 - (fo.slowK || .5); } // gooed
     if (fo.stuck > 0) { fo.stuck -= dt; const sx = -mz * fo.side, sz = mx * fo.side; mx = mx * .2 + sx; mz = mz * .2 + sz; }
     const ox = fo.x, oz = fo.z;
@@ -1460,7 +1499,7 @@ function update(dt) {
     if ((!e.boss || e.duelist) && !e.fly && p.y > 1.8 && d < 9 && !(fo.ly > 0)) { fo.leapCd = (fo.leapCd ?? rnd(.5, 2)) - dt; if (fo.leapCd <= 0) { fo.lvy = Math.sqrt(2 * GRAV * Math.min(ROBOT_LEAP_MAX, Math.max(.6, p.y * .5))); /* robots only leap about half as high as you're standing */ fo.ly = (fo.gy || 0) + .01; fo.leapCd = rnd(2, 4); } }
     // fo.gy: the top they're standing on (0 = grass); fo.ly: height while mid-leap
     const under = groundAt(fo.x, fo.z, fo.r * .3);
-    if (fo.hook || fo.carried || fo.thrown || fo.bubbleT > 0) { /* moved by its grapple, your goo gloves, or a bubble */ }
+    if (fo.hook || fo.carried || fo.thrown || fo.bubbleT > 0 || fo.ctlT > 0) { /* moved by its grapple, goo gloves, a bubble, or a teammate */ }
     else if (fo.ly > 0) {
       fo.x += dx / d * fo.speed * .8 * dt; fo.z += dz / d * fo.speed * .8 * dt; // drift towards you mid-air
       fo.lvy -= GRAV * dt; fo.ly += fo.lvy * dt;
@@ -1485,12 +1524,12 @@ function update(dt) {
       if (p.parryT > 0) { if (!fo.shoved) { fo.shoved = true; fo.kx = -dx / d * 22; fo.kz = -dz / d * 22; fo.hp -= p.dmg; fo.flash = .12; if (fo.hp <= 0) kill(fo); parried(); } }
       else if (p.inv <= 0) hurt(e.dmg, -dx, -dz);
     } else fo.shoved = false;
-  }
+  } finally { G.p = realP; } }
   for (let i = 0; i < G.foes.length; i++) for (let j = i + 1; j < G.foes.length; j++) {
     const a = G.foes[i], b = G.foes[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = a.r + b.r;
     if (d > 0 && d < m) { const k = (m - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; }
   }
-  G.foes = G.foes.filter(fo => fo.hp > 0);
+  G.foes = G.foes.filter(fo => fo.hp > 0 || fo.rival);
   // med kits dropped by robots
   for (const g of live.gels) {
     const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz) || 1;
@@ -1499,9 +1538,9 @@ function update(dt) {
     if (d < 1.1 && Math.abs(p.y - (g.gy || 0)) < 2) { g.got = true; p.hp = Math.min(p.maxHp, p.hp + g.heal); toast(`+${g.heal} health`); sfx.pick(); hud(); }
   }
   live.gels = live.gels.filter(g => (!g.got && g.life > 0) || (scene.remove(g.m), false));
-  if (!G.toSpawn.length && !G.foes.length && G.wave > 0) { for (const sp of live.spit) scene.remove(sp.m); live.spit = []; for (const g of live.gels) scene.remove(g.m); live.gels = []; offerUpgrades(); }
+  if (netSim() && !G.waiting && !G.toSpawn.length && !G.foes.length && G.wave > 0) { for (const sp of live.spit) scene.remove(sp.m); live.spit = []; for (const g of live.gels) scene.remove(g.m); live.gels = []; offerUpgrades(); }
   if (ammoFlash > 0) { ammoFlash -= dt; if (ammoFlash <= 0) ammoShown = ''; }
-  ammoHud(p); altHud(p); smultHud(p); buddyTick(dt);
+  ammoHud(p); altHud(p); smultHud(p); buddyTick(dt); if (NET.on) netTick(dt);
   $('dashBar').style.width = `${p.dashCharges >= (p.dashMax || 2) ? 100 : clamp(1 - p.dashReady / p.dashCd, 0, 1) * 100}%`;
   $('dashPips').textContent = '●'.repeat(p.dashCharges ?? 2) + '○'.repeat(Math.max(0, (p.dashMax || 2) - (p.dashCharges ?? 2)));
   $('focusRow').hidden = !p.focus; if (p.focus) $('focusBar').style.width = `${p.focusT > 0 ? p.focusT / FOCUS_TIME * 100 : clamp(1 - p.focusCd / FOCUS_COOLDOWN, 0, 1) * 100}%`;
@@ -1693,6 +1732,7 @@ function pogoTick(dt) {
 }
 // 3. goo gloves: grab, hold up, hurl
 function gloveClick() {
+  if (frontFoe(GUNS.gloves.reach, .3)?.rival) { slash(); return; } // can't pick up the other player
   const p = G.p, held = p.held && G.foes.find(f => f.id === p.held && f.hp > 0);
   if (held) { // hurl it where you're aiming
     const [ax, ay, az] = aimDir(); held.carried = false; held.thrown = { vx: ax * THROW_SPEED, vy: ay * THROW_SPEED + 4, vz: az * THROW_SPEED, t: 2 }; p.held = null;
@@ -2079,12 +2119,15 @@ function dmgNumsTick(dt) {
   }
   for (let i = dmgNums.length - 1; i >= 0; i--) if (dmgNums[i].t > .9) { dmgNums[i].el.remove(); dmgNums.splice(i, 1); }
 }
-function kill(fo, melee = false) {
-  noteDmg(fo); buddyKill(melee); masteryKill(fo, melee);
+function kill(fo, melee = false, remote = false) {
+  if (fo.rival) { netRivalHit(fo); return; } // the other player in a duel never 'dies' here: their own game decides
+  const guestCo = NET.on && NET.mode === 'coop' && !NET.host;
+  if (guestCo) { netSend({ t: 'kill', id: fo.id, melee }); NET.dead.set(fo.id, 2); }
+  noteDmg(fo); if (!remote) { buddyKill(melee); masteryKill(fo, melee); }
   if (ENEMIES[fo.type].duelist && !fo.clone) { for (const c of G.foes) if (c.clone && c.hp > 0) { c.hp = 0; setTimeout(() => G && kill(c), 0); } G.arena = null; }
-  const e = ENEMIES[fo.type]; G.score += e.score; let earn = fo.clone ? 0 : melee ? Math.round(e.coins * MELEE_COIN_BONUS) : e.coins; if (hasGear('coins')) { G.p.coinFrac = (G.p.coinFrac || 0) + e.coins * .25; earn += Math.floor(G.p.coinFrac); G.p.coinFrac %= 1; } G.coins = (G.coins || 0) + earn; coins += earn; store.set('ss-coins', coins); hud();
+  const e = ENEMIES[fo.type]; if (!guestCo) { G.score += e.score; let earn = fo.clone ? 0 : melee ? Math.round(e.coins * MELEE_COIN_BONUS) : e.coins; if (hasGear('coins')) { G.p.coinFrac = (G.p.coinFrac || 0) + e.coins * .25; earn += Math.floor(G.p.coinFrac); G.p.coinFrac %= 1; } G.coins = (G.coins || 0) + earn; coins += earn; store.set('ss-coins', coins); hud(); if (NET.on && NET.host && NET.mode === 'coop') netSend({ t: 'coins', n: earn, score: e.score }); }
   const mesh = live.foes.get(fo.id); if (mesh) { scene.remove(mesh); live.foes.delete(fo.id); }
-  if (melee) { // melee kills: heal, and refill spare ammo for your gun
+  if (melee && !remote) { // melee kills: heal, and refill spare ammo for your gun
     const p = G.p; p.hp = Math.min(p.maxHp, p.hp + MELEE_HEAL + (p.leech || 0));
     for (const id of p.loadout) { const g = GUNS[id]; if (!g || g.mode === 'melee') continue; const m = id === p.gun ? p.mag : Math.max(1, g.mag); p.reserveBy[id] = (p.reserveBy[id] ?? m * SPARE_MAGS) + Math.max(1, Math.ceil(m * MELEE_AMMO)); }
     ammoShown = ''; ammoFlash = 1.2;
@@ -2269,6 +2312,7 @@ function droneShot(fo, e, second) {
   const dmg = e.shotDmg || e.dmg;
   if (p.parryT > 0) { reflectShot(fo, dmg); return; }
   if (p.inv > 0 || p.dashT > 0) return;
+  if (p.remote) { hurt(dmg, dx, dz); return; } // a teammate: no late-parry buffer over the network
   const lethal = p.hp - dmg <= 0;
   if (!lethal) hurt(dmg, dx, dz);
   G.snipeBuf = { t: touchMode ? PARRY_BUFFER * 1.6 : PARRY_BUFFER, from: fo.id, dmg, held: lethal, kx: dx, kz: dz }; /* a killing shot waits for the buffer before it lands */
@@ -2282,6 +2326,8 @@ function reflectShot(fo, dmg) {
   if (src.hp <= 0) kill(src, true); else sfx.chop();
 }
 function hurt(n, kx, kz) {
+  if (G.p.remote) { netSendTo(G.p.remote, { t: 'hurt', n, kx, kz }); return; } // a robot hit a teammate: tell their game
+  if (G.p.down) return;
   const p = G.p; if (p.dashT > 0) return;
   if (p.blocking) { n *= SHIELD_BLOCK; noise(.1, .15, 2500, 2); beep(700, .08, 'square', .03, -200); } // shield up
   p.hp = Math.max(0, p.hp - n); p.inv = touchMode ? 1.3 : .8; shake = .25; sfx.hurt();
@@ -2291,6 +2337,7 @@ function hurt(n, kx, kz) {
   goopMood('ouch'); hud(); if (p.hp <= 0) gameOver();
 }
 function dash() {
+  if (G?.p?.down) return;
   const p = G?.p; if (!p || G.mode !== 'play' || (p.dashCharges ?? 2) <= 0) return;
   // which way: the way you're moving, or where you're looking if you're standing still
   const f = (input.keys.KeyW || input.keys.ArrowUp ? 1 : 0) - (input.keys.KeyS || input.keys.ArrowDown ? 1 : 0) + (input.move ? -input.move.dy : 0);
@@ -2382,6 +2429,7 @@ function hookAssist(ox, oy, oz, dx, dy, dz) {
   return null;
 }
 function hookStart() {
+  if (G?.p?.down) return;
   const p = G?.p; input.hookHeld = true; if (!p || G.mode !== 'play' || p.hook) return;
   const at = hookAim();
   if (!at) { beep(300, .08, 'square', .02, -150); return; }
@@ -2393,6 +2441,7 @@ function hookEnd() { input.hookHeld = false; }
 function releaseHookIfAny() { if (G?.p?.hook) G.p.hook = null; input.hookHeld = false; }
 function releaseHook() { const p = G?.p; if (!p?.hook) return; p.hook = null; p.airJumps = 0; p.vy = Math.min(p.vy, 7); /* a small hop at the end, enough to mantle onto a roof */ beep(500, .06, 'triangle', .02, -200); }
 function jump() {
+  if (G?.p?.down) return;
   const p = G?.p; if (!p || G.mode !== 'play') return;
   if (p.y <= groundAt(p.x, p.z, p.r) + .01) { p.vy = p.jump; p.airJumps = 0; sfx.jump(); return; }
 }
@@ -2436,10 +2485,10 @@ function laserTick() {
     let m = lasers.get(fo.id);
     if (!(fo.aimT > 0) || fo.hp <= 0) { if (m) { scene.remove(m); lasers.delete(fo.id); } continue; }
     if (!m) { m = new T.Mesh(geo.cube, new T.MeshBasicMaterial({ color: '#ff2a3a', transparent: true, opacity: .6, blending: T.AdditiveBlending, depthWrite: false })); m.renderOrder = 6; scene.add(m); lasers.set(fo.id, m); }
-    const ex = p.x, ey = p.y + 1.1, ez = p.z, d = Math.hypot(ex - fo.x, ey - fo.y, ez - fo.z), k = 1 - fo.aimT / (fo.aimMax || DRONE_AIM);
+    const tp = netAimTarget(fo) || p, ex = tp.x, ey = tp.y + 1.1, ez = tp.z, d = Math.hypot(ex - fo.x, ey - fo.y, ez - fo.z), k = 1 - fo.aimT / (fo.aimMax || DRONE_AIM);
     m.position.set((fo.x + ex) / 2, (fo.y + ey) / 2, (fo.z + ez) / 2); m.lookAt(ex, ey, ez); m.scale.set(.03 + .05 * k, .03 + .05 * k, d);
     m.material.opacity = .25 + .55 * k * (k > .7 ? (Math.sin(G.t * 60) > 0 ? 1 : .3) : 1);
-    lock = Math.max(lock, k);
+    if (tp === p) lock = Math.max(lock, k);
   }
   for (const [id, m] of lasers) if (!G.foes.some(f => f.id === id)) { scene.remove(m); lasers.delete(id); }
   for (const fo of G.foes) {
@@ -2501,7 +2550,7 @@ function render(dt) {
       let m = live.foes.get(fo.id); if (!m) { m = botMesh(fo.type); live.foes.set(fo.id, m); }
       const u = m.userData, sw = Math.sin(fo.ph);
       m.position.set(fo.x, fo.y ?? fo.r, fo.z);
-      m.rotation.y = Math.atan2(p.x - fo.x, p.z - fo.z); m.rotation.x = ENEMIES[fo.type].fly ? .15 : 0;
+      m.rotation.y = fo.rival ? (fo.yaw || 0) + Math.PI : Math.atan2(p.x - fo.x, p.z - fo.z); m.rotation.x = ENEMIES[fo.type].fly ? .15 : 0;
       u.legs.forEach((l, i) => l.rotation.x = sw * .7 * (i ? -1 : 1)); u.arms.forEach((a, i) => a.rotation.x = sw * .5 * (i ? 1 : -1) - .2);
       if (u.blade) { /* wind-up raises the blade, the swing brings it down across */
         const arm = u.arms[1];
@@ -2520,6 +2569,7 @@ function render(dt) {
     for (const m of demo) { const u = m.userData; for (const r of u.rotors) r.rotation.y += dt * 40; }
   }
   for (const [m, k] of spin) { if (k === 'blink') m.visible = (t % 1.6) < .2; else m.rotation.y += dt * k; }
+  netRender(dt);
   renderer.render(scene, camera);
 }
 // radar: centred on you and turning with you, so straight ahead is up and behind you is down.
@@ -2640,8 +2690,8 @@ function ammoHud(p) {
 function slotsHud(p) { $('slots').innerHTML = p.loadout.map((id, i) => `<span${i === p.wi ? ' class="on"' : ''}>${GUNS[id].name}</span>`).join('') + (p.loadout.length > 1 ? `<kbd>${touchMode ? 'Swap' : 'Q'}</kbd>` : ''); }
 // the run in progress is saved to the browser every couple of seconds and whenever you leave the page,
 // so closing or reloading the tab doesn't lose it; Continue on the main menu picks it back up
-function saveRun() { if (G && G.wave > 0 && G.mode !== 'over') { const snap = { ...G, p: { ...G.p, hook: null } }; store.set('ss-run', snap); } }
-function dropRun() { try { localStorage.removeItem('ss-run'); } catch {} continueBtn(); }
+function saveRun() { if (G && !G.net && G.wave > 0 && G.mode !== 'over') { const snap = { ...G, p: { ...G.p, hook: null } }; store.set('ss-run', snap); } }
+function dropRun() { if (G?.net) return; try { localStorage.removeItem('ss-run'); } catch {} continueBtn(); }
 function continueBtn() { const r = store.get('ss-run', null), b = $('contBtn'); b.hidden = !r; if (r) b.innerHTML = `Continue <small>wave ${r.wave} · ${r.score} pts</small>`; }
 // gear you own always applies, including to a run you saved before buying it
 function applyGear(p) {
@@ -2666,7 +2716,7 @@ addEventListener('pagehide', saveRun);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
 // coins earned in a run go into the wallet when the run ends (or you quit)
 function bankCoins() { if (G) G.banked = true; } // coins are saved the moment you earn them; this just marks the run as finished
-function show(id) { for (const o of ['ovTitle', 'ovPick', 'ovPause', 'ovOver', 'ovControls', 'ovGuide', 'ovShop']) $(o).hidden = o !== id; setTimeout(lookHud); if (id) $(id).querySelector('button')?.focus({ preventScroll: true }); }
+function show(id) { for (const o of ['ovTitle', 'ovPick', 'ovPause', 'ovOver', 'ovControls', 'ovGuide', 'ovShop', 'ovNet']) $(o).hidden = o !== id; setTimeout(lookHud); if (id) $(id).querySelector('button')?.focus({ preventScroll: true }); }
 let toastT = 0;
 function banner(big, small) {
   const b = $('banner'); b.innerHTML = `<b>${big}</b><small>${small}</small>`; stage.classList.remove('intro'); void stage.offsetWidth; stage.classList.add('intro');
@@ -2674,6 +2724,7 @@ function banner(big, small) {
 }
 function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 1600); }
 function offerUpgrades() {
+  if (NET.on && NET.host && NET.mode === 'coop') { netSend({ t: 'pick', wave: G.wave }); NET.picked.clear(); }
   $('buddySay').classList.remove('on');
   G.mode = 'pick'; unlock();
   const avail = UPGRADES.filter(u => !u.when || u.when(G.p)), choice = [];
@@ -2685,15 +2736,17 @@ function offerUpgrades() {
 }
 function takeUpgrade(id) {
   const u = UPGRADES.find(x => x.id === id); if (!u || G?.mode !== 'pick') return;
-  u.apply(G.p); G.p.upgrades.push(id); G.p.ammoBy = {}; G.p.ammo = Infinity; applyGun(G.p, G.p.gun); G.p.ammo = G.p.mag; for (const k of Object.keys(G.p.reserveBy || {})) G.p.reserveBy[k] += GUNS[k].mag > 1 ? Math.round(GUNS[k].mag * (1 + .15 * (levels[k] || 0))) : 1; ammoShown = ''; sfx.pick(); G.mode = 'play'; show(null); lock(); hud(); startWave();
+  u.apply(G.p); G.p.upgrades.push(id); G.p.ammoBy = {}; G.p.ammo = Infinity; applyGun(G.p, G.p.gun); G.p.ammo = G.p.mag; for (const k of Object.keys(G.p.reserveBy || {})) G.p.reserveBy[k] += GUNS[k].mag > 1 ? Math.round(GUNS[k].mag * (1 + .15 * (levels[k] || 0))) : 1; ammoShown = ''; sfx.pick(); G.mode = 'play'; show(null); lock(); hud(); if (NET.on && NET.mode === 'coop') netPicked(); else startWave();
 }
 function gameOver() {
+  if (NET.on && netGameOver()) return; // co-op: you go down instead; PvP: you lose the round
+  if (!G.net) $('oTitle').textContent = 'The robots broke through';
   G.mode = 'over'; unlock(); input.fire = false; releaseHookIfAny(); const earned = G.coins || 0; bankCoins(); dropRun();
   const newBest = G.score > best.score;
   if (newBest || G.wave > best.wave) { best = { score: Math.max(best.score, G.score), wave: Math.max(best.wave, G.wave) }; store.set('ss3-best', best); }
   $('oScore').textContent = G.score; $('oWave').textContent = G.wave; $('oBest').textContent = best.score; $('oCoins').textContent = `+${earned}`;
   $('oNote').textContent = newBest ? 'New best score!' : `Your best is wave ${best.wave}. ${G.wave < 5 ? 'The Duelist waits at wave 5.' : 'Try a different mix of upgrades.'}`;
-  const canRevive = revives > 0 && !G.revived && !G.ended;
+  const canRevive = revives > 0 && !G.revived && !G.ended && !G.net;
   $('reviveBtn').hidden = !canRevive; if (canRevive) $('reviveBtn').textContent = `Revive (${revives} left)`;
   $('boss').hidden = true; $('lowhp').classList.remove('on'); bestLine(); show('ovOver');
 }
@@ -2710,9 +2763,334 @@ function start() {
 }
 function pause(on) {
   if (!G) return;
+  if (NET.on) { if (on) { input.fire = false; releaseHookIfAny(); unlock(); $('pauseInfo').textContent = 'Online match: the game keeps going while this menu is open'; $('endBtn').hidden = true; show('ovPause'); } else { show(null); lock(); } return; }
+  $('endBtn').hidden = false;
   if (on && G.mode === 'play') { G.mode = 'paused'; input.fire = false; releaseHookIfAny(); unlock(); $('pauseInfo').textContent = `Wave ${G.wave} · ${G.score} points · ${G.p.upgrades.length} upgrades`; show('ovPause'); }
   else if (!on && G.mode === 'paused') { G.mode = 'play'; show(null); lock(); }
 }
+
+// ===================== Multiplayer =====================
+// Browser to browser with PeerJS (its free public broker only introduces the two browsers; game data goes directly between them).
+// Co-op: the host's game runs the robots and sends everyone snapshots; each player moves themselves and reports their hits.
+// PvP: two players, each runs their own game; the other player is a 'rival' target whose health comes from their game.
+const PEER_URLS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
+function loadPeer() {
+  if (window.Peer) return Promise.resolve();
+  return PEER_URLS.reduce((pr, url) => pr.catch(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = url; sc.onload = () => window.Peer ? res() : rej(); sc.onerror = rej; document.head.appendChild(sc); })), Promise.reject())
+    .catch(() => { throw new Error('Could not load the multiplayer library. Check your connection.'); });
+}
+const roomId = code => 'slimesiege-v1-' + code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+function netSim() { return !NET.on || NET.host; }
+function netStatus(t) { $('netStatus').textContent = t; }
+function netSend(m) { if (NET.host) for (const c of NET.conns.values()) { try { if (c.open) c.send(m); } catch {} } else if (NET.conn?.open) { try { NET.conn.send(m); } catch {} } }
+function netSendTo(id, m) { const c = NET.host ? NET.conns.get(id) : NET.conn; try { if (c?.open) c.send(m); } catch {} }
+function netName() { const n = ($('netName').value || '').trim().slice(0, 14) || 'Slimer'; store.set('ss-name', n); return n; }
+function openNet() { $('netName').value = store.get('ss-name', ''); netStatus(''); $('netChoose').hidden = false; $('netLobby').hidden = true; show('ovNet'); }
+async function netHost(mode) {
+  try {
+    netStatus('Opening a room...'); await loadPeer(); netReset();
+    const code = 'SLIME-' + String(Math.floor(1000 + Math.random() * 9000));
+    Object.assign(NET, { on: true, host: true, mode, code, myId: 'host', name: netName() });
+    NET.players.set('host', { name: NET.name, ready: true });
+    const peer = NET.peer = new Peer(roomId(code), { debug: 0 });
+    peer.on('open', () => { netStatus(mode === 'coop' ? 'Share the code. Start when everyone is in.' : 'Share the code. Start when your rival has joined.'); netLobbyUi(); });
+    peer.on('error', e => { if (e.type === 'unavailable-id') { netLeave(null, true); netHost(mode); } else netStatus('Connection problem: ' + (e.type || e.message || e)); });
+    peer.on('connection', conn => {
+      conn.on('open', () => {
+        if (NET.started || NET.players.size >= NET_MAX[NET.mode]) { conn.send({ t: 'full', why: NET.started ? 'The match already started.' : 'The room is full.' }); setTimeout(() => conn.close(), 400); return; }
+        NET.conns.set(conn.peer, conn); NET.count = 1 + NET.conns.size;
+      });
+      conn.on('data', m => { if (m?.t === 'hello' && !NET.conns.has(conn.peer)) setTimeout(() => netMsg(conn.peer, m), 300); else netMsg(conn.peer, m); }); // a hello can beat the 'open' event
+      conn.on('close', () => netDrop(conn.peer));
+    });
+  } catch (e) { netStatus(e.message); }
+}
+async function netJoin() {
+  const code = ($('netCode').value || '').trim(); if (!/\d{4}/.test(code)) { netStatus('Type the room code, like SLIME-4821.'); return; }
+  try {
+    netStatus('Joining...'); await loadPeer(); netReset();
+    const fixed = 'SLIME-' + code.match(/\d{4}/)[0];
+    Object.assign(NET, { on: true, host: false, code: fixed, name: netName() });
+    const peer = NET.peer = new Peer(undefined, { debug: 0 });
+    peer.on('open', id => {
+      NET.myId = id; const conn = NET.conn = peer.connect(roomId(fixed), { reliable: true, serialization: 'json' });
+      conn.on('open', () => conn.send({ t: 'hello', name: NET.name }));
+      conn.on('data', m => netMsg('host', m));
+      conn.on('close', () => { if (NET.on) netLeave(NET.started ? 'The host left the match.' : 'Lost the connection to the room.'); });
+    });
+    peer.on('error', e => netStatus(e.type === 'peer-unavailable' ? 'No room with that code. Check it and try again.' : 'Connection problem: ' + (e.type || e.message || e)));
+  } catch (e) { netStatus(e.message); }
+}
+function netReset() {
+  try { NET.peer?.destroy(); } catch {}
+  for (const m of NET.meshes.values()) scene.remove(m);
+  Object.assign(NET, { on: false, host: false, mode: null, code: '', peer: null, conn: null, myId: 'me', started: false, count: 1, pvp: null });
+  NET.conns.clear(); NET.players.clear(); NET.remotes.clear(); NET.ghosts.clear(); NET.meshes.clear(); NET.dead.clear(); NET.picked.clear();
+}
+function netLeave(msg, quiet) {
+  const wasGame = NET.started && G;
+  if (NET.mode === 'pvp') pvpRestore();
+  netReset(); if (quiet) return;
+  if (wasGame) { unlock(); clearLive(); G = null; hud(); $('boss').hidden = true; showDemo(true); bestLine(); continueBtn(); show('ovTitle'); if (msg) toast(msg); }
+  else { openNet(); if (msg) netStatus(msg); }
+}
+function netDrop(id) { // a guest left (host side)
+  const pl = NET.players.get(id); NET.conns.delete(id); NET.players.delete(id); NET.remotes.delete(id); NET.ghosts.delete(id); NET.picked.delete(id); NET.count = 1 + NET.conns.size;
+  const m = NET.meshes.get(id); if (m) { scene.remove(m); NET.meshes.delete(id); }
+  if (!NET.started) { netLobbyUi(); netSend({ t: 'lobby', players: [...NET.players].map(([pid, v]) => ({ id: pid, name: v.name })), mode: NET.mode, code: NET.code }); return; }
+  toast(`${pl?.name || 'A player'} left the match`);
+  if (NET.mode === 'pvp') netLeave('Your rival left the match.'); else netCheckPicked();
+}
+function netLobbyUi() {
+  $('netChoose').hidden = true; $('netLobby').hidden = false; $('netRoom').textContent = NET.code;
+  $('netModeLine').textContent = NET.mode === 'pvp' ? 'PvP duel: best of 3 rounds, pick any weapons' : NET.mode === 'coop' ? `Co-op: fight the waves together (robots +${Math.round(COOP_HP * 100)}% health per extra player)` : '';
+  $('netPlayers').innerHTML = [...NET.players.values()].map(v => `<li>${v.name.replace(/[<>&]/g, '')}</li>`).join('');
+  const pvp = NET.mode === 'pvp'; $('pvpPick').hidden = !pvp;
+  if (pvp && !$('pvpGun').options.length) {
+    const opt = mel => Object.entries(GUNS_BASE).filter(([, g]) => (g.mode === 'melee') === mel).map(([id, g]) => `<option value="${id}">${g.name}</option>`).join('');
+    $('pvpGun').innerHTML = opt(false); $('pvpMelee').innerHTML = opt(true); $('pvpMelee').value = 'knife';
+  }
+  $('netGo').hidden = !NET.host; $('netGo').disabled = NET.players.size < 2;
+  if (!NET.host) netStatus('Waiting for the host to start...');
+}
+function netMsg(from, m) {
+  if (!m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'hello': if (NET.host && NET.conns.has(from)) { NET.players.set(from, { name: String(m.name || 'Slimer').slice(0, 14) }); netLobbyUi(); netSend({ t: 'lobby', players: [...NET.players].map(([id, v]) => ({ id, name: v.name })), mode: NET.mode, code: NET.code }); } break;
+    case 'lobby': NET.mode = m.mode; NET.players.clear(); for (const pl of m.players) NET.players.set(pl.id, { name: pl.name }); netLobbyUi(); break;
+    case 'full': netStatus(m.why || 'That room is full.'); netReset(); break;
+    case 'start': NET.started = true; NET.players.clear(); for (const pl of m.players) NET.players.set(pl.id, { name: pl.name }); NET.count = m.players.length; if (m.mode === 'pvp') pvpBegin(m.spawn); else coopBegin(m.spawn); break;
+    case 'st': { const id = NET.host ? from : (m.id || from); if (id === NET.myId) break; NET.remotes.set(id, m); if (NET.host) { netGhost(id, m); for (const [cid, c] of NET.conns) if (cid !== from && c.open) c.send({ ...m, id: from }); } break; }
+    case 'snap': if (!NET.host) netApplySnap(m); break;
+    case 'dmg': if (NET.host) { const fo = G?.foes.find(f => f.id === m.id && f.hp > 0); if (fo) { fo.hp -= m.n; fo.flash = .1; if (fo.hp <= 0) kill(fo, !!m.melee, true); } } break;
+    case 'kill': if (NET.host) { const fo = G?.foes.find(f => f.id === m.id && f.hp > 0); if (fo) { fo.hp = 0; kill(fo, !!m.melee, true); } } break;
+    case 'ctl': if (NET.host) { const fo = G?.foes.find(f => f.id === m.id); if (fo) { fo.x = m.x; fo.z = m.z; fo.ly = m.ly; fo.lvy = 0; fo.ctlT = .35; } } break;
+    case 'fx': if (NET.host) { const fo = G?.foes.find(f => f.id === m.id); if (fo) { if (m.pin) fo.pinT = Math.max(fo.pinT || 0, m.pin); if (m.slow) { fo.slowT = m.slow; fo.slowK = m.slowK; } if (m.bub && !(fo.bubbleT > 0)) { fo.bubbleT = m.bub; fo.bubHp = fo.hp; fo.bubBase = fo.ly || fo.gy || 0; } } } break;
+    case 'hurt': if (G && G.mode === 'play' && !(G.p.inv > 0)) hurt(m.n, m.kx, m.kz); break;
+    case 'coins': if (G) { G.coins = (G.coins || 0) + m.n; coins += m.n; store.set('ss-coins', coins); G.score += m.score || 0; hud(); } break;
+    case 'pick': if (G && !NET.host) { G.wave = m.wave; offerUpgrades(); } break;
+    case 'picked': if (NET.host) { NET.picked.add(from); netCheckPicked(); } break;
+    case 'wave': if (G && !NET.host) { G.wave = m.n; if (G.mode === 'pick') { G.mode = 'play'; show(null); lock(); } banner(m.n % 5 ? `Wave ${m.n}` : 'The Duelist', 'Together. Stay close.'); sfx.wave(); hud(); } break;
+    case 'over': if (G) { G.allOver = true; gameOver(); } break;
+    case 'phit': if (G && NET.pvp?.live && !(G.p.inv > 0) && !(G.p.dashT > 0)) hurt(m.n, m.kx, m.kz); break;
+    case 'pdead': if (NET.host) netRoundEnd('host'); break;
+    case 'round': netApplyRound(m); break;
+  }
+}
+function netStart() {
+  if (!NET.host || NET.players.size < 2) return;
+  NET.started = true; NET.count = NET.players.size;
+  const players = [...NET.players].map(([id, v]) => ({ id, name: v.name }));
+  let i = 0; for (const [id, c] of NET.conns) { i++; c.send({ t: 'start', mode: NET.mode, players, spawn: i }); }
+  if (NET.mode === 'pvp') pvpBegin(0); else coopBegin(0);
+}
+function netSpot(k) { // spread players out: co-op near each other, PvP across the city
+  const base = NET.mode === 'pvp' ? (k ? { x: A * .65, z: A * .65 } : { x: -A * .65, z: -A * .65 }) : { x: (k % 2 ? 3 : -3), z: 12 + (k > 1 ? 3 : 0) };
+  for (let r = 0; r < 30; r += 2) for (let a = 0; a < 8; a++) { const x = base.x + Math.cos(a) * r, z = base.z + Math.sin(a) * r; if (!OBSTACLES.some(b => Math.abs(x - b.x) < b.w / 2 + 1 && Math.abs(z - b.z) < b.d / 2 + 1)) return { x, z }; }
+  return base;
+}
+function netRunCommon(spawnK) {
+  wakeAudio(); clearLive(); showDemo(false);
+  if (NET.mode !== 'pvp') fixLoad(); /* in a duel, keep the weapons picked in the lobby */ G = newRun(); G.net = true; G.p.wi = G.p.loadout.length - 1; G.revived = false; G.p.vest = hasGear('vest'); applyGear(G.p);
+  const sp = netSpot(spawnK); G.p.x = sp.x; G.p.z = sp.z;
+  applyGun(G.p, G.p.loadout[G.p.wi]); showGun(G.p.gun); slotsHud(G.p); timeScale = 1; zoomK = 0; show(null); lock(); hud();
+}
+function coopBegin(spawnK) {
+  netRunCommon(spawnK);
+  banner('Co-op', `${NET.count} players. Revive downed friends by standing next to them.`);
+  if (NET.host) setTimeout(() => { if (G?.net && NET.on) startWave(); }, 1500);
+}
+function netPicked() { // you picked your upgrade between waves
+  if (NET.host) { NET.picked.add('host'); G.waiting = true; netCheckPicked(); } else netSend({ t: 'picked' });
+  if (!NET.host) toast('Waiting for your teammates to pick...');
+}
+function netCheckPicked() {
+  if (!NET.host || !G?.net || NET.mode !== 'coop' || !G.waiting) return;
+  const need = ['host', ...NET.conns.keys()]; if (need.every(id => NET.picked.has(id))) { NET.picked.clear(); startWave(); }
+  else toast('Waiting for your teammates to pick...');
+}
+// co-op: the host's robots chase whoever is nearest (teammates are stand-ins built from their latest state)
+function netGhost(id, m) {
+  let g = NET.ghosts.get(id); if (!g) { g = { remote: id, r: .5, dmg: 1 }; NET.ghosts.set(id, g); }
+  Object.assign(g, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: m.pitch, parryT: m.parry ? .3 : 0, inv: m.inv ? 1 : 0, dashT: m.dash ? .1 : 0, hp: m.hp, maxHp: m.maxHp, down: !!m.down, blocking: !!m.block, spd: m.spd || 0 });
+}
+function netTarget(fo) {
+  if (!NET.on || NET.mode !== 'coop' || !NET.ghosts.size) { fo.tgt = NET.myId; return null; }
+  const me = G.p, cands = []; if (!me.down) cands.push([NET.myId, me]); for (const [id, g] of NET.ghosts) if (!g.down) cands.push([id, g]);
+  if (!cands.length) { fo.tgt = NET.myId; return null; }
+  let best = null; for (const [id, c] of cands) { const d = Math.hypot(c.x - fo.x, c.z - fo.z) * (id === fo.tgt ? .8 : 1); if (!best || d < best[0]) best = [d, id, c]; }
+  fo.tgt = best[1]; return best[2] === me ? null : best[2];
+}
+function netAimTarget(fo) { // who a robot's laser points at, as seen in this game
+  if (!NET.on || !fo.tgt || fo.tgt === NET.myId) return null;
+  const r = NET.remotes.get(fo.tgt); return r ? { x: r.x, y: r.y, z: r.z } : null;
+}
+// host: snapshots of the robots, 15 a second
+function netSnap() {
+  return { t: 'snap', wave: G.wave, score: G.score, f: G.foes.filter(f => !f.rival && f.hp > 0).map(f => ({ i: f.id, t: f.type, x: +f.x.toFixed(2), y: +(f.y ?? f.r).toFixed(2), z: +f.z.toFixed(2), h: +f.hp.toFixed(2), m: f.maxHp, a: f.aimT > 0 ? +f.aimT.toFixed(2) : 0, am: f.aimMax || 0, g: f.tgt === NET.myId ? 'host' : f.tgt, w: f.windT > 0 ? +f.windT.toFixed(2) : 0, s: f.swingT > 0 ? +f.swingT.toFixed(2) : 0, st: f.stunT > 0 ? 1 : 0, k: f.hook ? [+f.hook.ax.toFixed(1), +f.hook.ay.toFixed(1), +f.hook.az.toFixed(1)] : 0, c: f.clone ? 1 : 0, fn: f.finisher ? 1 : 0, ph: f.phase || 1, b: f.bubbleT > 0 ? +f.bubbleT.toFixed(1) : 0 })) };
+}
+// guest: bring the local robots in line with the host's snapshot
+function netApplySnap(m) {
+  if (!G) return; G.wave = m.wave; G.score = m.score;
+  const old = new Map(G.foes.map(f => [f.id, f])), list = [];
+  for (const s of m.f) {
+    if (NET.dead.has(s.i)) continue;
+    let f = old.get(s.i);
+    if (!f) { const e = ENEMIES[s.t]; f = { id: s.i, type: s.t, x: s.x, z: s.z, y: s.y, r: e.r, kx: 0, kz: 0, ph: rnd(0, 6), flash: 0, speed: e.speed, maxHp: s.m }; }
+    old.delete(s.i);
+    if (!f.carried && !f.thrown && !f.gravPull) { f.tx = s.x; f.ty = s.y; f.tz = s.z; }
+    if (f.netHp != null && f.hp < f.netHp - .001) { const n = f.netHp - f.hp; netSend({ t: 'dmg', id: f.id, n }); f.pend = (f.pend || 0) + n; f.pendT = .6; } // report damage done since the last frame first
+    const pend = f.pendT > 0 ? f.pend || 0 : 0; f.hp = s.h - pend; f.netHp = f.hp; f.maxHp = s.m;
+    f.aimT = s.a; f.aimMax = s.am; f.tgt = s.g === 'host' ? 'host' : s.g; f.windT = s.w; f.swingT = s.s; f.stunT = s.st ? .2 : 0; f.clone = !!s.c; f.finisher = !!s.fn; f.phase = s.ph;
+    f.hook = s.k ? { ax: s.k[0], ay: s.k[1], az: s.k[2], kind: 'net' } : null; if (s.b > 0 && !(f.bubbleT > 0)) { f.bubbleT = s.b; f.bubHp = f.hp; f.bubBase = 0; }
+    list.push(f);
+  }
+  for (const f of old.values()) { const mesh = live.foes.get(f.id); if (mesh) { scene.remove(mesh); live.foes.delete(f.id); } if (!NET.dead.has(f.id)) burst(f.x, f.y ?? f.r, f.z, ENEMIES[f.type].glow, 10, 8, .08); }
+  G.foes = list;
+}
+function netTick(dt) {
+  const p = G.p;
+  for (const [id, t] of NET.dead) { if (t - dt <= 0) NET.dead.delete(id); else NET.dead.set(id, t - dt); }
+  // my state, 20 a second
+  if ((NET.sendT -= dt) <= 0) {
+    NET.sendT = .05;
+    netSend({ t: 'st', id: NET.myId, name: NET.name, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3), pitch: +p.pitch.toFixed(3), gun: p.gun, hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, down: !!p.down, parry: p.parryT > 0, inv: p.inv > 0, dash: p.dashT > 0, block: !!p.blocking, spd: Math.round(p.spd || 0) });
+  }
+  if (NET.mode === 'coop') {
+    if (NET.host) { if ((NET.snapT -= dt) <= 0) { NET.snapT = 1 / 15; netSend(netSnap()); } }
+    else for (const f of G.foes) { // guest: smooth robots toward the host's positions; report my hits and what I did to them
+      if (f.tx != null && !f.carried && !f.thrown && !f.gravPull) { const k = Math.min(1, dt * 12); f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; f.z += (f.tz - f.z) * k; }
+      f.ph += dt * 5; f.flash -= dt; if (f.pendT > 0 && (f.pendT -= dt) <= 0) f.pend = 0;
+      if (f.netHp != null && f.hp < f.netHp - .001) { const n = f.netHp - f.hp; netSend({ t: 'dmg', id: f.id, n }); f.pend = (f.pend || 0) + n; f.pendT = .6; f.netHp = f.hp; }
+      const fx = {}; if ((f.pinT || 0) > (f.sPin || 0) + .05) fx.pin = f.pinT; if ((f.slowT || 0) > (f.sSlow || 0) + .05) { fx.slow = f.slowT; fx.slowK = f.slowK; } if ((f.bubbleT || 0) > (f.sBub || 0) + .05) fx.bub = f.bubbleT;
+      if (Object.keys(fx).length) netSend({ t: 'fx', id: f.id, ...fx }); f.sPin = f.pinT || 0; f.sSlow = f.slowT || 0; f.sBub = f.bubbleT || 0;
+      if (f.carried || f.thrown || f.gravPull) { f.ctlSend = (f.ctlSend || 0) - dt; if (f.ctlSend <= 0) { f.ctlSend = .06; netSend({ t: 'ctl', id: f.id, x: f.x, z: f.z, ly: f.ly || 0 }); } }
+    }
+    // downed: a teammate standing within 2.5 m for 3 s gets you back up
+    if (p.down) {
+      const near = [...NET.remotes.values()].some(r => !r.down && Math.hypot(r.x - p.x, r.z - p.z) < 2.5);
+      p.reviveT = near ? (p.reviveT || 0) + dt : 0;
+      if (near && Math.floor(p.reviveT * 3) !== p.revTick) { p.revTick = Math.floor(p.reviveT * 3); toast(`Being revived... ${Math.min(100, Math.round(p.reviveT / 3 * 100))}%`); }
+      if (p.reviveT >= 3) { p.down = false; p.hp = Math.ceil(p.maxHp / 2); p.inv = 2; p.reviveT = 0; banner('Back up!', 'A teammate revived you'); beep(400, .5, 'sine', .07, 700); hud(); }
+    } else { const d = [...NET.remotes.entries()].find(([, r]) => r.down && Math.hypot(r.x - p.x, r.z - p.z) < 2.5); if (d && (NET.revToast = (NET.revToast || 0) - dt) <= 0) { NET.revToast = 1; toast(`Reviving ${d[1].name || 'your teammate'}... stay close`); } }
+    // everyone down: the run is over (the host decides)
+    if (NET.host && p.down && [...NET.ghosts.values()].every(g => g.down) && G.mode === 'play') { netSend({ t: 'over' }); G.allOver = true; gameOver(); }
+  } else if (NET.mode === 'pvp') {
+    const rv = G.foes.find(f => f.rival), st = [...NET.remotes.values()][0];
+    if (rv && st) {
+      if (rv.hp < rv.netHp - .001) netRivalHit(rv);
+      rv.x = st.x; rv.z = st.z; rv.y = st.y + .9; rv.yaw = st.yaw; rv.gun = st.gun; rv.hp = rv.netHp = Math.max(1, st.hp); rv.maxHp = st.maxHp; rv.ph += dt * (2 + (st.spd || 0) * .3);
+      rv.down = st.down;
+    }
+  }
+}
+// you hurt the other player in a duel: send the damage to their game, then show their real health again
+function netRivalHit(rv) {
+  const n = (rv.netHp ?? rv.hp) - rv.hp; noteDmg(rv); rv.hp = rv.netHp ?? rv.hp;
+  if (n <= 0 || !NET.pvp?.live || rv.down) return;
+  const p = G.p, dx = rv.x - p.x, dz = rv.z - p.z, d = Math.hypot(dx, dz) || 1; netSend({ t: 'phit', n, kx: dx / d, kz: dz / d }); marker();
+}
+// game over online: co-op = you go down (unless everyone is), PvP = you lose the round
+function netGameOver() {
+  const p = G.p;
+  if (NET.mode === 'pvp') { if (NET.pvp?.live) { NET.pvp.live = false; p.down = true; p.hp = 0; if (NET.host) netRoundEnd(NET.oppId); else netSend({ t: 'pdead' }); } return true; }
+  if (G.allOver) { NET.started = false; $('oTitle').textContent = 'Your squad went down'; setTimeout(() => netReset(), 500); return false; }
+  if (!p.down) { p.down = true; p.hp = 0; input.fire = false; releaseHookIfAny(); banner('You\u2019re down!', 'A teammate can revive you: they stand next to you for 3 s'); }
+  return true;
+}
+// ----- PvP -----
+let pvpSaved = null;
+function pvpBegin(spawnK) {
+  const gunPick = $('pvpGun').value || 'burst', melPick = $('pvpMelee').value || 'knife';
+  pvpSaved = { guns: structuredClone(GUNS), levels, load, evolved: [...evolved] };
+  for (const id of Object.keys(GUNS)) { for (const k of Object.keys(GUNS[id])) delete GUNS[id][k]; Object.assign(GUNS[id], structuredClone(GUNS_BASE[id])); } // base weapons only
+  levels = {}; load = { ranged: [gunPick], melee: melPick }; NET.noGear = true;
+  NET.oppId = [...NET.players.keys()].find(id => id !== NET.myId);
+  NET.pvp = { wins: {}, live: true, round: 1 };
+  netRunCommon(spawnK); G.p.wi = 0; applyGun(G.p, G.p.loadout[0]); showGun(G.p.gun); slotsHud(G.p);
+  NET.spawnK = spawnK;
+  G.foes = [{ id: -7, type: 'rival', rival: true, x: 0, z: 0, y: 1, r: ENEMIES.rival.r, hp: 100, maxHp: 100, netHp: 100, kx: 0, kz: 0, ph: 0, flash: 0, speed: 0 }];
+  banner('Duel!', `Best of 3 vs ${NET.players.get(NET.oppId)?.name || 'your rival'}`);
+}
+function pvpRestore() {
+  if (!pvpSaved) return;
+  for (const id of Object.keys(GUNS)) { for (const k of Object.keys(GUNS[id])) delete GUNS[id][k]; Object.assign(GUNS[id], pvpSaved.guns[id]); }
+  levels = pvpSaved.levels; load = pvpSaved.load; NET.noGear = false; pvpSaved = null;
+}
+function netRoundEnd(winner) { // host decides each round
+  const w = NET.pvp.wins; w[winner] = (w[winner] || 0) + 1; const over = w[winner] >= 2;
+  const m = { t: 'round', wins: w, winner, over }; netSend(m); netApplyRound(m);
+}
+function netApplyRound(m) {
+  if (!G || !NET.pvp) return;
+  NET.pvp.live = false; NET.pvp.wins = m.wins;
+  const mine = m.wins[NET.myId] || 0, theirs = m.wins[NET.oppId] || 0, iWon = m.winner === NET.myId, oppName = NET.players.get(NET.oppId)?.name || 'Your rival';
+  banner(iWon ? 'Round won!' : `${oppName} won the round`, `${mine} - ${theirs}`); sfx.wave();
+  if (m.over) {
+    setTimeout(() => {
+      if (!G) return; G.mode = 'over'; unlock(); input.fire = false; releaseHookIfAny();
+      $('oTitle').textContent = iWon ? 'You won the duel!' : `${oppName} won the duel`; $('oScore').textContent = mine; $('oWave').textContent = theirs; $('oBest').textContent = best.score; $('oCoins').textContent = '+0';
+      $('oNote').textContent = `Final score ${mine} - ${theirs}. Duels don't give coins or mastery.`; $('reviveBtn').hidden = true; show('ovOver');
+      NET.started = false; pvpRestore(); setTimeout(() => netReset(), 500);
+    }, 2500);
+    return;
+  }
+  setTimeout(() => { // next round: full health, back to your corner
+    if (!G || !NET.pvp) return; const p = G.p, sp = netSpot(NET.spawnK);
+    Object.assign(p, { x: sp.x, z: sp.z, y: 0, vy: 0, mx: 0, mz: 0, hp: p.maxHp, down: false, inv: 1.5 }); releaseHookIfAny(); applyGun(p, p.gun); NET.pvp.live = true; NET.pvp.round++;
+    banner(`Round ${NET.pvp.round}`, 'Fight!'); hud();
+  }, 3000);
+}
+// ----- what you see: teammates as slime people with name tags -----
+function nameSprite(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.font = 'bold 34px Barlow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(text, 128, 32); x.fillStyle = '#d9ffd4'; x.fillText(text, 128, 32);
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, transparent: true })); sp.scale.set(2, .5, 1); sp.renderOrder = 9; return sp;
+}
+function slimePerson(color) {
+  const g = new T.Group(), body = new T.MeshPhongMaterial({ color, emissive: '#0e5a18', specular: '#ffffff', shininess: 120, transparent: true, opacity: .92 });
+  const blob = (mat, x, y, z, sx, sy, sz, parent = g) => { const m = new T.Mesh(blobGeo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m; };
+  blob(body, 0, -.05, 0, .42, .55, .36); blob(body, 0, .62, 0, .3, .28, .28);
+  const white = new T.MeshBasicMaterial({ color: '#ffffff' }), dark = new T.MeshBasicMaterial({ color: '#10202a' });
+  for (const sx of [-1, 1]) { blob(white, sx * .11, .66, .24, .07, .09, .04); blob(dark, sx * .11, .65, .28, .035, .045, .02); }
+  const legs = [], arms = [];
+  for (const sx of [-1, 1]) { const leg = new T.Group(); leg.position.set(sx * .17, -.5, 0); blob(body, 0, -.25, 0, .13, .28, .13, leg); g.add(leg); legs.push(leg); }
+  for (const sx of [-1, 1]) { const arm = new T.Group(); arm.position.set(sx * .45, .18, 0); blob(body, 0, -.2, 0, .1, .25, .1, arm); g.add(arm); arms.push(arm); }
+  const hand = new T.Group(); hand.position.set(0, -.42, .1); arms[1].add(hand);
+  g.userData = { metal: body, legs, arms, rotors: [], hand, slime: true }; scene.add(g); return g;
+}
+function setHeld(m, gunId) { // the weapon in a slime person's hand
+  const u = m.userData; if (u.heldId === gunId) return; u.heldId = gunId;
+  if (u.held) u.hand.remove(u.held); if (!gunId || !GUNS[gunId]) return;
+  const w = gunModelFor(gunId); w.position.set(0, 0, 0); w.rotation.set(0, Math.PI, 0); w.scale.setScalar(1.1); u.hand.add(w); u.held = w;
+}
+function netRender(dt) {
+  if (!NET.on || !G?.net) return;
+  const seen = new Set();
+  for (const [id, r] of NET.remotes) {
+    if (NET.mode === 'pvp') { // the rival is drawn by the robot code; add its name and weapon
+      const rv = G.foes.find(f => f.rival), m = rv && live.foes.get(rv.id); if (!m) continue;
+      if (!m.userData.tag) { m.userData.tag = nameSprite(r.name || 'Rival'); m.userData.tag.position.y = 1.35; m.add(m.userData.tag); }
+      setHeld(m, r.gun); m.rotation.x = r.down ? -1.4 : 0; continue;
+    }
+    seen.add(id); let m = NET.meshes.get(id);
+    if (!m) { m = slimePerson(['#5dff6a', '#3ef0ff', '#ffd23f', '#ff8adf'][NET.meshes.size % 4]); m.userData.tag = nameSprite(r.name || 'Teammate'); m.userData.tag.position.y = 1.35; m.add(m.userData.tag); NET.meshes.set(id, m); }
+    const u = m.userData, k = Math.min(1, dt * 14); u.px = (u.px ?? r.x) + (r.x - (u.px ?? r.x)) * k; u.py = (u.py ?? r.y) + (r.y - (u.py ?? r.y)) * k; u.pz = (u.pz ?? r.z) + (r.z - (u.pz ?? r.z)) * k;
+    m.position.set(u.px, u.py + (r.down ? .3 : .95), u.pz); m.rotation.set(r.down ? -1.4 : 0, (r.yaw || 0) + Math.PI, 0);
+    u.ph = (u.ph || 0) + dt * (2 + (r.spd || 0) * .4); const sw = Math.sin(u.ph) * Math.min(1, (r.spd || 0) / 8);
+    u.legs.forEach((l, i) => l.rotation.x = sw * .8 * (i ? -1 : 1)); u.arms[0].rotation.x = -sw * .6; u.arms[1].rotation.x = -.9;
+    setHeld(m, r.gun);
+  }
+  for (const [id, m] of NET.meshes) if (!seen.has(id)) { scene.remove(m); NET.meshes.delete(id); }
+}
+$('netBtn').onclick = openNet;
+$('netBack').onclick = () => { netLeave(null, true); show('ovTitle'); };
+$('hostCoop').onclick = () => netHost('coop');
+$('hostPvp').onclick = () => netHost('pvp');
+$('joinBtn').onclick = netJoin;
+$('netCode').addEventListener('keydown', e => { if (e.key === 'Enter') netJoin(); });
+$('netGo').onclick = netStart;
+for (const b of ['againBtn', 'menuBtn', 'startBtn']) $(b).addEventListener('click', () => { if (NET.on && !NET.started) return; if (NET.on) netLeave(null, true); }, true);
 
 // ===================== Input =====================
 // Mouse look: on when a run starts; ⌘ Command (or Ctrl) turns it off and on again.
@@ -2950,7 +3328,7 @@ $('endBtn').onclick = () => {
   if (performance.now() - endArm > 3000) { endArm = performance.now(); $('endBtn').textContent = 'Press again to end'; setTimeout(() => { $('endBtn').textContent = 'End run'; }, 3000); return; }
   endArm = 0; $('endBtn').textContent = 'End run'; G.mode = 'play'; G.ended = true; gameOver();
 };
-$('quitBtn').onclick = () => { saveRun(); unlock(); clearLive(); G = null; hud(); $('boss').hidden = true; showDemo(true); bestLine(); continueBtn(); show('ovTitle'); }; // quitting keeps the run so you can Continue
+$('quitBtn').onclick = () => { if (NET.on) { netLeave('You left the match'); return; } saveRun(); unlock(); clearLive(); G = null; hud(); $('boss').hidden = true; showDemo(true); bestLine(); continueBtn(); show('ovTitle'); }; // quitting keeps the run so you can Continue
 $('pauseBtn').onclick = () => (G?.mode === 'paused' ? pause(false) : pause(true));
 $('picks').addEventListener('click', e => { const b = e.target.closest('.pick'); if (b) takeUpgrade(b.dataset.id); });
 function setMute(m) { muted = m; store.set('ss-muted', m); $('mute').setAttribute('aria-label', m ? 'Sound off' : 'Sound on'); $('wav').style.display = m ? 'none' : ''; }
